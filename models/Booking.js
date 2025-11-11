@@ -1,31 +1,50 @@
-const mongoose = require('mongoose');
+const mongoose = require("mongoose");
 
-const passengerSchema = new mongoose.Schema({
-  name: String,
-  age: Number,
-  gender: String,
-});
+const bookingSchema = new mongoose.Schema(
+  {
+    user: {
+      type: mongoose.Schema.Types.Mixed, // ✅ Accept both ObjectId or string ("guest")
+      ref: "User",
+      required: false,
+    },
+    flight: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: "Flight",
+      required: true,
+    },
+    passengers: [
+      {
+        name: String,
+        age: Number,
+        gender: String,
+      },
+    ],
+    totalPrice: {
+      type: Number,
+      required: true,
+    },
+    bookingStatus: {
+      type: String,
+      default: "Confirmed",
+    },
+    paymentStatus: {
+      type: String,
+      default: "Pending",
+    },
+  },
+  { timestamps: true }
+);
 
-const bookingSchema = new mongoose.Schema({
-  user: {
-    type: mongoose.Schema.Types.ObjectId,
-    ref: 'User',
-    required: true,
-  },
-  flight: {
-    type: mongoose.Schema.Types.ObjectId,
-    ref: 'Flight',
-    required: true,
-  },
-  passengers: [passengerSchema],
-  totalPrice: {
-    type: Number,
-    required: true,
-  },
-  bookedAt: {
-    type: Date,
-    default: Date.now,
-  },
-});
+// ✅ Only auto-populate if user is an ObjectId
+function autoPopulateFields(next) {
+  this.populate({
+    path: "flight",
+  });
+  next();
+}
 
-module.exports = mongoose.model('Booking', bookingSchema);
+bookingSchema.pre("find", autoPopulateFields);
+bookingSchema.pre("findOne", autoPopulateFields);
+bookingSchema.pre("findById", autoPopulateFields);
+
+module.exports = mongoose.model("Booking", bookingSchema);

@@ -1,11 +1,10 @@
-const express = require('express');
-const { getUsers, createUser } = require('../controllers/userController');
-const { protect } = require('../middlewares/authMiddleware'); // Ensure correct import path
+const express = require("express");
 const router = express.Router();
+const { registerUser, loginUser, getProfile } = require("../controllers/userController");
+const { protect } = require("../middleware/authMiddleware");
 
-// Example route using protect middleware
-router.get('/', protect, getUsers); // Protect route for authenticated users only
-
-router.post('/', createUser); // Public route for creating a user
+router.post("/register", registerUser);
+router.post("/login", loginUser);
+router.get("/profile", protect, getProfile);
 
 module.exports = router;

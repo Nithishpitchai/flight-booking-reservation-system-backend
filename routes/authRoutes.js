@@ -1,13 +1,17 @@
 const express = require('express');
-const { loginUser, createUser, getUsers } = require('../controllers/userController');
-const { protect } = require('../middlewares/authMiddleware');
 const router = express.Router();
+const { registerUser, loginUser } = require('../controllers/userController');
+const protect = require('../middleware/authMiddleware');
 
-// Public routes
+// Register
+router.post('/register', registerUser);
+
+// Login
 router.post('/login', loginUser);
-router.post('/register', createUser);
 
-// Protected routes
-router.get('/users', protect, getUsers);
+// Example: protected test route
+router.get('/me', protect, (req, res) => {
+  res.json({ message: 'Auth route works!', user: req.user });
+});
 
 module.exports = router;
