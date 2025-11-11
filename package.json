@@ -31,10 +31,10 @@
   },
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/Nithishpitchai/flight-booking-backend..git"
+    "url": "git+https://github.com/Nithishpitchai/flight-booking-reservation-system-backend.git"
   },
   "bugs": {
-    "url": "https://github.com/Nithishpitchai/flight-booking-backend./issues"
+    "url": "https://github.com/Nithishpitchai/flight-booking-reservation-system-backend/issues"
   },
-  "homepage": "https://github.com/Nithishpitchai/flight-booking-backend.#readme"
+  "homepage": "https://github.com/Nithishpitchai/flight-booking-reservation-system-backend#readme"
 }
