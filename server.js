@@ -1,18 +1,16 @@
 // server.js
 const express = require('express');
-const dotenv = require('dotenv');
 const cors = require('cors');
 const mongoose = require('mongoose');
 const http = require('http');
 const { Server } = require('socket.io');
 
-dotenv.config({ path: '../.env' });
-const app = express();
+// Load .env only in non-production (Render sets env vars)
+if (process.env.NODE_ENV !== 'production') {
+  require('dotenv').config();
+}
 
-// ===== Middleware =====
-// CORS and JSON parser for normal routes
-app.use(cors({ origin: '*', methods: ['GET', 'POST', 'PUT', 'DELETE'] }));
-app.use(express.json()); // important: JSON parser for non-webhook requests
+const app = express();
 
 // ===== Import Routes & Controllers =====
 const userRoutes = require('./routes/userRoutes');
@@ -21,24 +19,29 @@ const flightRoutes = require('./routes/flightRoutes');
 const paymentRoutes = require('./routes/paymentRoutes'); // normal payment routes
 const paymentController = require('./controllers/paymentController'); // for webhook handler
 
+// ===== Stripe webhook (raw body) - MUST be registered BEFORE express.json() =====
+// Use raw body only for the Stripe webhook route
+app.post(
+  '/api/payments/webhook',
+  express.raw({ type: 'application/json' }),
+  paymentController.webhook
+);
+
+// ===== Middleware =====
+// CORS - allow origin from env (set CLIENT_URL in Netlify) or fallback to '*'
+const clientOrigin = process.env.CLIENT_URL || '*';
+app.use(cors({ origin: clientOrigin, methods: ['GET', 'POST', 'PUT', 'DELETE'], credentials: true }));
+
+// JSON parser for all non-webhook routes
+app.use(express.json());
+
 // ===== Mount Routes (normal) =====
 app.use('/api/auth', userRoutes);
 app.use('/api/bookings', bookingRoutes);
 app.use('/api/flights', flightRoutes);
 
-// ===== Stripe Webhook (needs raw body) =====
-// Mount raw parser only for the webhook endpoint so Stripe signatures will work.
-// This MUST be before mounting the normal /api/payments JSON routes.
-app.post(
-  '/api/payments/webhook',
-  express.raw({ type: 'application/json' }), // raw body for Stripe
-  paymentController.webhook
-);
-
-// ===== Normal payments routes (create-checkout-session, history, etc.) =====
-// Use express.json() specifically for these routes (redundant since app.use(express.json()) exists,
-// but kept here to be explicit and self-documenting)
-app.use('/api/payments', express.json(), paymentRoutes);
+// Mount normal payments routes (these will use express.json())
+app.use('/api/payments', paymentRoutes);
 
 // ===== Default Route =====
 app.get('/', (req, res) => {
@@ -56,7 +59,7 @@ app.use((err, req, res, next) => {
 
 // ===== Database Connection =====
 mongoose
-  .connect(process.env.MONGO_URI)
+  .connect(process.env.MONGO_URI, { /* optional options */ })
   .then(() => console.log('✅ MongoDB connected'))
   .catch((err) => console.error('❌ MongoDB connection error:', err.message));
 
@@ -64,7 +67,7 @@ mongoose
 const PORT = process.env.PORT || 5000;
 const server = http.createServer(app);
 const io = new Server(server, {
-  cors: { origin: '*', methods: ['GET', 'POST', 'PUT', 'DELETE'] },
+  cors: { origin: clientOrigin, methods: ['GET', 'POST', 'PUT', 'DELETE'] },
 });
 
 io.on('connection', (socket) => {
@@ -72,9 +75,14 @@ io.on('connection', (socket) => {
   socket.on('disconnect', () => console.log('🔴 Socket disconnected:', socket.id));
 });
 
-// ===== Handle Unhandled Rejections =====
+// ===== Handle Uncaught Exceptions & Unhandled Rejections =====
+process.on('uncaughtException', (err) => {
+  console.error('💥 Uncaught Exception:', err);
+  process.exit(1); // optional: exit and let a process manager restart, Render will restart it
+});
+
 process.on('unhandledRejection', (err) => {
-  console.error('🚨 Unhandled Rejection:', err.message);
+  console.error('🚨 Unhandled Rejection:', err);
 });
 
 // ===== Start Server =====
